@@ -737,7 +737,8 @@ const ALLOWED_EXTERNAL_HOSTS = new Set([
   "github.com",
   "buymeacoffee.com",
   "www.buymeacoffee.com",
-  "pulkit-mundra-portfolio.vercel.app",
+  "pulkitmundra.com",
+  "www.pulkitmundra.com",
   "www.flaticon.com",
 ]);
 

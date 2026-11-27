@@ -4,7 +4,7 @@
   "description": "Unofficial Ubuntu/Linux Desktop Client for Crunchyroll with Modernist Glassmorphic UI, Custom Lists, Auto-Skip HUD, Mouse/Trackpad & Smart Auto-PiP",
   "homepage": "https://github.com/pulkitmundra/crunchyroll-ubuntu-desktop",
   "main": "index.js",
-  "author": "Pulkit Mundra <https://pulkit-mundra-portfolio.vercel.app>",
+  "author": "Pulkit Mundra <https://pulkitmundra.com>",
   "license": "ISC",
   "bugs": {
     "url": "https://github.com/pulkitmundra/crunchyroll-ubuntu-desktop/issues"

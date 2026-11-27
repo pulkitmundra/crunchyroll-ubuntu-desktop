@@ -660,7 +660,7 @@ window.settings = {
                 <i class="fa-solid fa-code-branch"></i>
                 <span>github.com/pulkitmundra/crunchyroll-ubuntu-desktop</span>
               </a>
-              <a class="about-link-pill" data-external-url="https://pulkit-mundra-portfolio.vercel.app/projects/crunchyroll-ubuntu-desktop">
+              <a class="about-link-pill" data-external-url="https://pulkitmundra.com/projects/crunchyroll-ubuntu-desktop">
                 <i class="fa-solid fa-globe"></i>
                 <span>Developer Portfolio &amp; More Linux Apps</span>
               </a>

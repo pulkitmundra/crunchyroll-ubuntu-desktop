@@ -123,9 +123,9 @@ jobs:
             * HUD-free 1080p video frame screenshot capture (Ctrl+Shift+S)
 
             Architecture Deep Dive & More from the Developer (Pulkit Mundra):
-            * Project Case Study & Interactive Demo: https://pulkit-mundra-portfolio.vercel.app/projects/crunchyroll-ubuntu-desktop
-            * Engineering Write-Up (Wayland Fullscreen & ARGB Translucency): https://pulkit-mundra-portfolio.vercel.app/engineering/wayland-fullscreen-black-curtain-translucent-linux-player
-            * Developer Portfolio & More Open-Source Linux Apps: https://pulkit-mundra-portfolio.vercel.app
+            * Project Case Study & Interactive Demo: https://pulkitmundra.com/projects/crunchyroll-ubuntu-desktop
+            * Engineering Write-Up (Wayland Fullscreen & ARGB Translucency): https://pulkitmundra.com/engineering/wayland-fullscreen-black-curtain-translucent-linux-player
+            * Developer Portfolio & More Open-Source Linux Apps: https://pulkitmundra.com
 
             Support the Project:
             * Buy Me a Coffee: https://buymeacoffee.com/pulkitmundra
@@ -149,7 +149,7 @@ jobs:
             source-code:
               - https://github.com/pulkitmundra/crunchyroll-ubuntu-desktop
             website:
-              - https://pulkit-mundra-portfolio.vercel.app/projects/crunchyroll-ubuntu-desktop
+              - https://pulkitmundra.com/projects/crunchyroll-ubuntu-desktop
           base: core22
           grade: stable
           confinement: strict
