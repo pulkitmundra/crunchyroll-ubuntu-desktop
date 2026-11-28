@@ -2,6 +2,18 @@
 
 All notable changes to **Crunchyroll Ubuntu Desktop** are documented in this file.
 
+## [v2.4.1] - 2026-11-28
+
+### Added
+- **Modern Static AppImage Build & AppImageHub Catalog Support (`scripts/build-appimage.sh`, `.github/workflows/appimage.yml`, `packaging/`):**
+  - Added reproducible x86_64 AppImage packaging (`Crunchyroll_Ubuntu_Desktop-2.4.1-x86_64.AppImage`) using the static `type2-runtime`, embedded `gh-releases-zsync` update info, sandbox-safe `AppRun`, and validated Freedesktop AppStream metainfo (`io.github.pulkitmundra.crunchyroll_ubuntu_desktop.appdata.xml`).
+
+### Fixed
+- **Graceful Offline / Restricted-Network Startup (`index.js`):**
+  - Wrapped Castlabs Electron `components.whenReady()` in a bounded `6s` timeout with error handling so launching offline (or inside `firejail --net=none` sandboxes) no longer fails with an unhandled promise rejection before `createWindow()` opens the main window.
+
+---
+
 ## [v2.4.0] - 2026-11-18
 
 ### Added

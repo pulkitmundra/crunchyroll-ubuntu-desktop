@@ -1,8 +1,13 @@
 window.changelog = {
   id: "changelog-modal",
   data: {
-    version: "v2.4.0",
+    version: "v2.4.1",
     changes: [
+      {
+        title: "Offline Startup Resilience & Modern Static AppImage (AppImageHub)",
+        description:
+          "Wrapped Castlabs Widevine component initialization in a non-blocking timeout/catch so the app opens cleanly offline or inside restricted containers, and added a static type2-runtime AppImage with AppStream metadata and automatic sandbox handling.",
+      },
       {
         title: "Long-Pause & Sleep/Wake Audio Recovery + Live Token Self-Healing",
         description:

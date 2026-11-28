@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Crunchyroll
+Comment=Unofficial Crunchyroll desktop client with Widevine DRM, Auto-PiP and MPRIS
+Exec=AppRun %U
+Terminal=false
+Type=Application
+Icon=io.github.pulkitmundra.crunchyroll_ubuntu_desktop
+StartupWMClass=crunchyroll-linux
+Categories=AudioVideo;Video;Player;TV;
+Keywords=crunchyroll;anime;streaming;video;

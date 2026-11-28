@@ -986,8 +986,24 @@ ipcMain.on("exitApp", (event) => {
 });
 
 app.whenReady().then(async () => {
-  if (electron.components) {
-    await electron.components.whenReady();
+  if (
+    electron.components &&
+    typeof electron.components.whenReady === "function"
+  ) {
+    try {
+      const componentsReady = Promise.resolve(
+        electron.components.whenReady()
+      ).catch((err) => {
+        console.warn(
+          "[Widevine] Component initialization deferred:",
+          err && err.message ? err.message : err
+        );
+      });
+      await Promise.race([
+        componentsReady,
+        new Promise((resolve) => setTimeout(resolve, 6000)),
+      ]);
+    } catch (_) {}
   }
   createWindow();
   try {
