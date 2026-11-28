@@ -4,14 +4,14 @@ on:
   push:
     branches:
       - main
+    tags:
+      - "v*"
     paths-ignore:
       - "README.md"
       - "CHANGELOG.md"
       - "LICENSE"
       - ".github/FUNDING.yml"
       - "assets/**"
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       channel:
@@ -19,19 +19,52 @@ on:
         required: false
         default: "stable"
         type: string
+      promote_revision:
+        description: "Optional existing Snap Store revision number (e.g. 13) to promote directly without rebuilding"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
+
+concurrency:
+  group: snap-publish
+  cancel-in-progress: false
 
 jobs:
   snap:
     name: Build & Publish to Snap Store
     runs-on: ubuntu-22.04
     steps:
+      - name: Resolve publish parameters & credentials
+        env:
+          RAW_PROMOTE_REVISION: ${{ inputs.promote_revision }}
+          SNAP_SECRET_PRESENT: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS != '' }}
+        run: |
+          set -euo pipefail
+          PROMOTE_REV="$(python3 -c 'import os; print(os.environ.get("RAW_PROMOTE_REVISION", "").strip(), end="")')"
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ -n "${PROMOTE_REV}" ]; then
+            if [[ ! "${PROMOTE_REV}" =~ ^[0-9]+$ ]]; then
+              echo "Invalid promote_revision value: expected a numeric Snap Store revision." >&2
+              exit 1
+            fi
+            if [ "${SNAP_SECRET_PRESENT}" != "true" ]; then
+              echo "Cannot promote revision ${PROMOTE_REV}: SNAPCRAFT_STORE_CREDENTIALS secret is not configured." >&2
+              exit 1
+            fi
+            echo "PROMOTE_REVISION=${PROMOTE_REV}" >> "$GITHUB_ENV"
+          else
+            echo "PROMOTE_REVISION=" >> "$GITHUB_ENV"
+          fi
+          echo "HAS_SNAP_CREDS=${SNAP_SECRET_PRESENT}" >> "$GITHUB_ENV"
+
       - name: Checkout repository
+        if: env.PROMOTE_REVISION == ''
         uses: actions/checkout@v4
 
       - name: Build Snap package (core22)
+        if: env.PROMOTE_REVISION == ''
         run: |
           set -euo pipefail
           PRIME="/tmp/snap-prime"
@@ -178,28 +211,36 @@ jobs:
             -noappend -comp lzo -all-root -no-xattrs -no-fragments >/dev/null
           ls -lh /tmp/crunchyroll-ubuntu-desktop.snap
 
-      - name: Install Snap Store publishing dependencies
-        env:
-          HAS_SNAP_CREDS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS != '' }}
+      - name: Install Snap Store publish dependencies
         if: env.HAS_SNAP_CREDS == 'true'
         run: |
-          pip install --quiet craft-store pymacaroons requests
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends python3-venv >/dev/null
+          python3 -m venv /tmp/snap-venv
+          /tmp/snap-venv/bin/pip install --quiet craft-store pymacaroons requests
 
       - name: Upload & Release to Canonical Snap Store
-        if: env.SNAPCRAFT_STORE_CREDENTIALS != ''
+        if: env.HAS_SNAP_CREDS == 'true'
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
-          RELEASE_CHANNEL: ${{ github.event_name == 'push' && 'edge' || inputs.channel || 'stable' }}
+          RELEASE_CHANNEL: ${{ (github.event_name == 'push' && github.ref_type == 'tag') && 'stable' || (github.event_name == 'push' && 'edge') || inputs.channel || 'stable' }}
+          PROMOTE_REVISION: ${{ env.PROMOTE_REVISION }}
         run: |
-          python3 - << 'PY'
+          /tmp/snap-venv/bin/python3 - << 'PY'
           import os, sys, time, requests
           from craft_store import creds as cs_creds
           from pymacaroons import Macaroon
 
+          def check_response(resp, action):
+              if not resp.ok:
+                  print(f"{action} failed ({resp.status_code}): {resp.text}", file=sys.stderr)
+                  resp.raise_for_status()
+
           snap_name = "crunchyroll-ubuntu-desktop"
           snap_path = "/tmp/crunchyroll-ubuntu-desktop.snap"
-          channel = os.environ.get("RELEASE_CHANNEL", "stable")
+          channel = os.environ.get("RELEASE_CHANNEL", "stable").strip() or "stable"
           channels = [channel] if channel != "stable" else ["stable", "candidate", "beta", "edge"]
+          promote_revision = os.environ.get("PROMOTE_REVISION", "").strip()
 
           raw = os.environ["SNAPCRAFT_STORE_CREDENTIALS"].strip()
           u1 = cs_creds.unmarshal_u1_credentials(raw).model_dump(by_alias=True)
@@ -219,6 +260,24 @@ jobs:
           bound = root_m.prepare_for_request(discharge_m).serialize()
           auth = f"Macaroon root={u1['r']}, discharge={bound}"
 
+          if promote_revision:
+              if not promote_revision.isdigit():
+                  print(f"Invalid promote_revision value: {promote_revision!r}", file=sys.stderr)
+                  sys.exit(1)
+              rel = requests.post(
+                  "https://dashboard.snapcraft.io/dev/api/snap-release/",
+                  json={"name": snap_name, "revision": promote_revision, "channels": channels},
+                  headers={"Authorization": auth, "Accept": "application/json", "Content-Type": "application/json"},
+                  timeout=30,
+              )
+              check_response(rel, "Snap Store promote release")
+              print("Promoted existing revision", promote_revision, "to", channels)
+              sys.exit(0)
+
+          if not os.path.isfile(snap_path):
+              print(f"Snap package not found at {snap_path}. Check build logs or promote_revision input.", file=sys.stderr)
+              sys.exit(1)
+
           file_size = os.path.getsize(snap_path)
           print(f"Uploading {snap_path} ({file_size / (1024*1024):.1f} MB)...")
           with open(snap_path, "rb") as f:
@@ -228,7 +287,7 @@ jobs:
                   headers={"Accept": "application/json"},
                   timeout=600,
               )
-          up.raise_for_status()
+          check_response(up, "Snap Store upload")
           upload_id = up.json()["upload_id"]
 
           push = requests.post(
@@ -237,10 +296,11 @@ jobs:
               headers={"Authorization": auth, "Accept": "application/json", "Content-Type": "application/json"},
               timeout=60,
           )
-          push.raise_for_status()
+          check_response(push, "Snap Store push")
           status_url = push.json()["status_details_url"]
 
           rev = None
+          ready = False
           for _ in range(60):
               time.sleep(5)
               st = requests.get(status_url, headers={"Authorization": auth, "Accept": "application/json"}, timeout=30)
@@ -249,17 +309,23 @@ jobs:
                   rev = data.get("revision")
                   if data.get("processed"):
                       if not data.get("can_release"):
-                          print("Review errors:", data.get("errors"))
+                          print("Review errors:", data.get("errors"), file=sys.stderr)
                           sys.exit(1)
+                      ready = True
                       break
+              else:
+                  print(f"Snap Store review status returned {st.status_code}: {st.text}", file=sys.stderr)
 
-          if rev:
+          if ready and rev:
               rel = requests.post(
                   "https://dashboard.snapcraft.io/dev/api/snap-release/",
                   json={"name": snap_name, "revision": str(rev), "channels": channels},
                   headers={"Authorization": auth, "Accept": "application/json", "Content-Type": "application/json"},
                   timeout=30,
               )
-              rel.raise_for_status()
+              check_response(rel, "Snap Store release")
               print("Released revision", rev, "to", channels)
+          else:
+              print(f"Timed out waiting for Snap Store review completion (revision={rev!r}, ready={ready}).", file=sys.stderr)
+              sys.exit(1)
           PY

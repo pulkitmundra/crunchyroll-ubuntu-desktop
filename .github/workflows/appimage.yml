@@ -4,8 +4,6 @@ on:
   push:
     tags:
       - "v*"
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       release_tag:
@@ -16,6 +14,10 @@ on:
 
 permissions:
   contents: write
+
+concurrency:
+  group: appimage-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   appimage:
@@ -48,19 +50,59 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_TAG: ${{ inputs.release_tag }}
-          EVENT_TAG: ${{ github.event.release.tag_name }}
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          TAG="${EVENT_TAG:-$INPUT_TAG}"
+          set -euo pipefail
+          TAG="$(printf '%s' "${INPUT_TAG}" | xargs)"
           if [ -z "$TAG" ] && [ "$REF_TYPE" = "tag" ]; then
             TAG="$REF_NAME"
           fi
           if [ -z "$TAG" ]; then
-            echo "No release tag specified; skipping GitHub Release upload."
+            echo "No release tag specified, skipping GitHub Release upload."
             exit 0
           fi
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --title "${TAG} - Offline Startup Resilience & Static AppImage" --generate-notes
+            rm -f /tmp/release-notes.md
+            VER="${TAG#v}"
+            TITLE="$(python3 - "$VER" "$TAG" << 'PY'
+          import pathlib, re, sys
+
+          ver, tag = sys.argv[1], sys.argv[2]
+          fallback = f"Crunchyroll Ubuntu Desktop {tag}"
+          changelog = pathlib.Path("CHANGELOG.md")
+          if not changelog.is_file():
+              print(fallback)
+              sys.exit(0)
+
+          text = changelog.read_text(encoding="utf-8")
+          pattern = re.compile(rf"^##\s+\[?v?{re.escape(ver)}\]?(?:\s*(?:[-:]\s*(.*)|\(([^)]+)\)))?\s*$", re.MULTILINE)
+          match = pattern.search(text)
+          if not match:
+              print(fallback)
+              sys.exit(0)
+
+          suffix = (match.group(1) or match.group(2) or "").strip()
+          start = match.end()
+          next_heading = re.search(r"^##\s+", text[start:], re.MULTILINE)
+          body = text[start : start + next_heading.start()] if next_heading else text[start:]
+          body = re.sub(r"\n---\s*$", "", body.strip()).strip()
+          if body:
+              pathlib.Path("/tmp/release-notes.md").write_text(body + "\n", encoding="utf-8")
+
+          if suffix:
+              if re.fullmatch(r"\d{4}-\d{2}-\d{2}", suffix):
+                  print(f"Crunchyroll Ubuntu Desktop {tag} ({suffix})")
+              else:
+                  print(f"{tag} - {suffix}")
+          else:
+              print(fallback)
+          PY
+          )"
+            if [ -s /tmp/release-notes.md ]; then
+              gh release create "$TAG" --title "$TITLE" --notes-file /tmp/release-notes.md
+            else
+              gh release create "$TAG" --title "$TITLE" --generate-notes
+            fi
           fi
           gh release upload "$TAG" dist/*.AppImage dist/*.AppImage.zsync --clobber
