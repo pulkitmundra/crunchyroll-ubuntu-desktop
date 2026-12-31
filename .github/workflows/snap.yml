@@ -347,7 +347,7 @@ jobs:
         if: env.HAS_SNAP_CREDS == 'true'
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
-          RELEASE_CHANNEL: ${{ (github.event_name == 'push' && github.ref_type == 'tag') && 'stable' || (github.event_name == 'push' && 'edge') || inputs.channel || 'stable' }}
+          RELEASE_CHANNEL: ${{ inputs.channel || 'stable' }}
           PROMOTE_REVISION: ${{ env.PROMOTE_REVISION }}
         run: |
           /tmp/snap-venv/bin/python3 - << 'PY'
