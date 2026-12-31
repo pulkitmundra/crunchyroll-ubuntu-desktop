@@ -1,8 +1,13 @@
 window.changelog = {
   id: "changelog-modal",
   data: {
-    version: "v2.5.1",
+    version: "v2.6.0",
     changes: [
+      {
+        title: "Snap core24 + mesa-2404 (VAAPI 1.20) & Real Screenshot Folder",
+        description:
+          "Upgraded the Snap package from core22 (mesa-core22, VAAPI 1.14) to core24 (mesa-2404, VAAPI 1.20) to match Electron 40's hardware video decoding requirement, and fixed Ctrl+Shift+S screenshots inside Snap to save directly to ~/Pictures/Crunchyroll.",
+      },
       {
         title: "X11 Player Translucency & Zero-Flicker Fullscreen",
         description:

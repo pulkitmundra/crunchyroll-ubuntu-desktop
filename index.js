@@ -843,7 +843,13 @@ ipcMain.handle("captureScreenshot", async (event, meta) => {
   }
   try {
     const image = await win.webContents.capturePage();
-    const picturesDir = path.join(app.getPath("pictures"), "Crunchyroll");
+    const basePicturesDir =
+      process.env.SNAP &&
+      process.env.SNAP_REAL_HOME &&
+      process.env.SNAP_REAL_HOME.trim()
+        ? path.join(process.env.SNAP_REAL_HOME.trim(), "Pictures")
+        : app.getPath("pictures");
+    const picturesDir = path.join(basePicturesDir, "Crunchyroll");
     fs.mkdirSync(picturesDir, { recursive: true });
     const rawLabel =
       meta && typeof meta.label === "string" && meta.label.trim()

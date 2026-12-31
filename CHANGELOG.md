@@ -2,6 +2,19 @@
 
 All notable changes to **Crunchyroll Ubuntu Desktop** are documented in this file.
 
+## [v2.6.0] - 2026-12-31
+
+### Changed
+- **Snap Base Upgraded to `core24` + `mesa-2404` (`.github/workflows/snap.yml`, `snap/snapcraft.yaml`):**
+  - Migrated Snap builds from `core22` / `mesa-core22` (VAAPI `1.14`) to `core24` / `mesa-2404` (`gpu-2404`, VAAPI `1.20`), matching `nvr-command-center` and clearing the Electron 40 `Installed VAAPI version is too old (min 1.17)` warning.
+  - Updated Ubuntu 24.04 (`noble`) runtime package names (`t64` ABI packages and `libflac12t64`) and dropped the obsolete `/usr/share/X11/locale` layout (`gpu-2404-provider-wrapper` exports `XLOCALEDIR`).
+- **CI Trigger Deduplication (`.github/workflows/snap.yml`):** Trigger Snap builds only on version tags (`v*`) and `workflow_dispatch` to avoid duplicate revisions when pushing `main` and a tag together.
+
+### Fixed
+- **Snap `Ctrl+Shift+S` Screenshot Path (`index.js`):** Prefer `SNAP_REAL_HOME/Pictures/Crunchyroll` when `SNAP` is set so screenshots land in the user's real `~/Pictures/Crunchyroll/` instead of the versioned `~/snap/crunchyroll-ubuntu-desktop/<rev>/Pictures/Crunchyroll/` directory.
+
+---
+
 ## [v2.5.1] - 2026-12-31
 
 ### Fixed

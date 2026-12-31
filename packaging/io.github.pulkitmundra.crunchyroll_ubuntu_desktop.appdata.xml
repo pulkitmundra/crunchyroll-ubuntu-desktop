@@ -29,6 +29,11 @@
   <url type="donation">https://buymeacoffee.com/pulkitmundra</url>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="2.6.0" date="2026-12-31">
+      <description>
+        <p>Upgraded Snap base from core22 (mesa-core22) to core24 (mesa-2404, VAAPI 1.20) for hardware video decoding, fixed Ctrl+Shift+S screenshots inside Snap to save directly to ~/Pictures/Crunchyroll via SNAP_REAL_HOME, and deduplicated Snap CI tag builds.</p>
+      </description>
+    </release>
     <release version="2.5.1" date="2026-12-31">
       <description>
         <p>Fixed player translucency on Linux X11 under Electron 40 (single-layer CSS ARGB alpha instead of no-op native setOpacity) and eliminated fullscreen size flicker when adjusting opacity.</p>
