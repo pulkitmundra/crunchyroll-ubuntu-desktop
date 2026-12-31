@@ -69,16 +69,16 @@ jobs:
           set -euo pipefail
           PRIME="/tmp/snap-prime"
           rm -rf "$PRIME"
-          mkdir -p "$PRIME/meta/gui" "$PRIME/opt/crunchyroll" "$PRIME/bin" "$PRIME/usr/lib/x86_64-linux-gnu" "$PRIME/usr/share/X11"
+          mkdir -p "$PRIME/meta/gui" "$PRIME/opt/crunchyroll" "$PRIME/bin" "$PRIME/graphics" "$PRIME/usr/lib/x86_64-linux-gnu" "$PRIME/usr/share/X11" "$PRIME/usr/share/glib-2.0"
 
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends \
-            squashfs-tools dpkg-dev jq curl ca-certificates binutils \
+            squashfs-tools dpkg-dev jq curl ca-certificates binutils libglib2.0-bin \
             libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libatspi2.0-0 \
             libcups2 libavahi-common3 libavahi-client3 libdbus-1-3 libgssapi-krb5-2 \
             libdrm2 libgbm1 libgtk-3-0 libgdk-pixbuf-2.0-0 \
             libcairo2 libcairo-gobject2 libpango-1.0-0 libpangocairo-1.0-0 libpangoft2-1.0-0 \
-            libasound2 libpulse0 libxss1 libxtst6 libx11-6 libx11-xcb1 libxcb1 \
+            libasound2 libasound2-data libpulse0 gsettings-desktop-schemas libxss1 libxtst6 libx11-6 libx11-xcb1 libxcb1 \
             libxau6 libxdmcp6 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libxext6 libxi6 \
             libxrender1 libxcursor1 libxinerama1 libxkbcommon0 xkb-data libepoxy0 \
             libwayland-client0 libwayland-cursor0 libwayland-egl1 libwayland-server0 \
@@ -93,7 +93,7 @@ jobs:
             libcups2 libavahi-common3 libavahi-client3 libdbus-1-3 libgssapi-krb5-2 \
             libdrm2 libgbm1 libgtk-3-0 libgdk-pixbuf-2.0-0 \
             libcairo2 libcairo-gobject2 libpango-1.0-0 libpangocairo-1.0-0 libpangoft2-1.0-0 \
-            libasound2 libpulse0 libxss1 libxtst6 libx11-6 libx11-xcb1 libxcb1 \
+            libasound2 libasound2-data libpulse0 gsettings-desktop-schemas libxss1 libxtst6 libx11-6 libx11-xcb1 libxcb1 \
             libxau6 libxdmcp6 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libxext6 libxi6 \
             libxrender1 libxcursor1 libxinerama1 libxkbcommon0 xkb-data libepoxy0 \
             libwayland-client0 libwayland-cursor0 libwayland-egl1 libwayland-server0 \
@@ -104,7 +104,11 @@ jobs:
           for deb in /tmp/debs/*.deb; do
             dpkg-deb -x "$deb" "$PRIME"
           done
-          cp -rL /usr/share/X11/xkb "$PRIME/usr/share/X11/xkb"
+          mkdir -p "$PRIME/usr/share/X11/xkb" "$PRIME/usr/share/alsa" "$PRIME/usr/share/glib-2.0/schemas"
+          cp -rL /usr/share/X11/xkb/. "$PRIME/usr/share/X11/xkb/"
+          cp -rL /usr/share/alsa/. "$PRIME/usr/share/alsa/"
+          cp -rL /usr/share/glib-2.0/schemas/. "$PRIME/usr/share/glib-2.0/schemas/"
+          glib-compile-schemas "$PRIME/usr/share/glib-2.0/schemas"
 
           cd "$GITHUB_WORKSPACE"
           APPIMAGE_URL="https://github.com/pulkitmundra/crunchyroll-ubuntu-desktop/releases/download/v2.1.0/Crunchyroll-Linux-1.1.6.AppImage"
@@ -240,18 +244,42 @@ jobs:
           cp "snap/gui/crunchyroll-ubuntu-desktop.desktop" \
              "$PRIME/meta/gui/crunchyroll-ubuntu-desktop.desktop"
 
-          cat << 'LAUNCH' > "$PRIME/bin/crunchyroll-desktop"
+          cat << 'INNER_LAUNCH' > "$PRIME/bin/crunchyroll-launch"
           #!/bin/sh
           export TMPDIR="${XDG_RUNTIME_DIR:-/tmp}"
           export ELECTRON_FORCE_IS_PACKAGED=true
-          export LD_LIBRARY_PATH="$SNAP/opt/crunchyroll:$SNAP/opt/crunchyroll/usr/lib:$SNAP/usr/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu/pulseaudio:$SNAP/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
+          export LD_LIBRARY_PATH="$SNAP/opt/crunchyroll:$SNAP/opt/crunchyroll/usr/lib:${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$SNAP/usr/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu/pulseaudio:$SNAP/lib/x86_64-linux-gnu"
           if [ -d "$SNAP/usr/share/X11/xkb" ]; then
             export XKB_CONFIG_ROOT="${XKB_CONFIG_ROOT:-$SNAP/usr/share/X11/xkb}"
+          fi
+          if [ -d "$SNAP/usr/share/glib-2.0/schemas" ]; then
+            export GSETTINGS_SCHEMA_DIR="${GSETTINGS_SCHEMA_DIR:-$SNAP/usr/share/glib-2.0/schemas}"
+          fi
+          export XDG_DATA_DIRS="$SNAP/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+          if [ -f "$SNAP/usr/share/alsa/alsa.conf" ]; then
+            export ALSA_CONFIG_PATH="${ALSA_CONFIG_PATH:-$SNAP/usr/share/alsa/alsa.conf}"
+          fi
+          # Inside strict snaps, XDG_RUNTIME_DIR is /run/user/<uid>/snap.<name>, while the
+          # host PulseAudio/PipeWire socket lives one level up in /run/user/<uid>/pulse/native.
+          if [ -z "${PULSE_SERVER:-}" ] && [ -n "${XDG_RUNTIME_DIR:-}" ]; then
+            _host_runtime_dir="$(dirname "$XDG_RUNTIME_DIR")"
+            if [ -S "$_host_runtime_dir/pulse/native" ]; then
+              export PULSE_SERVER="unix:$_host_runtime_dir/pulse/native"
+            fi
           fi
           exec "$SNAP/opt/crunchyroll/crunchyroll-linux" \
             --no-sandbox \
             --ozone-platform=x11 \
             "$@"
+          INNER_LAUNCH
+          chmod 0755 "$PRIME/bin/crunchyroll-launch"
+
+          cat << 'LAUNCH' > "$PRIME/bin/crunchyroll-desktop"
+          #!/bin/sh
+          if [ -x "$SNAP/graphics/bin/graphics-core22-provider-wrapper" ]; then
+            exec "$SNAP/graphics/bin/graphics-core22-provider-wrapper" "$SNAP/bin/crunchyroll-launch" "$@"
+          fi
+          exec "$SNAP/bin/crunchyroll-launch" "$@"
           LAUNCH
           chmod 0755 "$PRIME/bin/crunchyroll-desktop"
 
@@ -312,6 +340,20 @@ jobs:
           confinement: strict
           architectures:
             - amd64
+          plugs:
+            graphics-core22:
+              interface: content
+              target: $SNAP/graphics
+              default-provider: mesa-core22
+          layout:
+            /usr/share/libdrm:
+              bind: $SNAP/graphics/libdrm
+            /usr/share/drirc.d:
+              symlink: $SNAP/graphics/drirc.d
+            /usr/share/X11/XErrorDB:
+              symlink: $SNAP/graphics/X11/XErrorDB
+            /usr/share/X11/locale:
+              symlink: $SNAP/graphics/X11/locale
           apps:
             crunchyroll-ubuntu-desktop:
               command: bin/crunchyroll-desktop
@@ -323,6 +365,7 @@ jobs:
                 - wayland
                 - x11
                 - opengl
+                - graphics-core22
                 - browser-support
                 - home
                 - screen-inhibit-control

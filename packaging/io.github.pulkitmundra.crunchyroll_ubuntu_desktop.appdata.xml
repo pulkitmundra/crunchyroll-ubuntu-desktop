@@ -29,6 +29,11 @@
   <url type="donation">https://buymeacoffee.com/pulkitmundra</url>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="2.5.0" date="2026-12-31">
+      <description>
+        <p>Enabled Mesa/OpenGL hardware acceleration (mesa-core22) restoring Snap translucency, fixed PulseAudio/PipeWire and ALSA audio routing in strict confinement, bundled GLib schemas, and resolved all transitive Snap shared libraries.</p>
+      </description>
+    </release>
     <release version="2.4.1" date="2026-11-28">
       <description>
         <p>Graceful offline startup, static AppImage runtime, and AppStream metadata for AppImageHub.</p>

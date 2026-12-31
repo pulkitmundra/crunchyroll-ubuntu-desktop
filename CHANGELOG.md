@@ -2,6 +2,15 @@
 
 All notable changes to **Crunchyroll Ubuntu Desktop** are documented in this file.
 
+## [v2.5.0] - 2026-12-31
+
+### Fixed
+- **Snap GPU Hardware Acceleration & Transparency (`.github/workflows/snap.yml`, `snap/snapcraft.yaml`):** Wired Canonical's `mesa-core22` (`graphics-core22`) content interface with `libdrm`/`drirc.d`/`XErrorDB`/`X11/locale` layouts and `graphics-core22-provider-wrapper`, eliminating `Could not dlopen libGL.so.1` / `iris_dri.so` GPU crashes and restoring 32-bit ARGB translucency inside the Snap.
+- **Snap Audio (PulseAudio/PipeWire + ALSA):** Routed `PULSE_SERVER` to the host socket (`unix:$(dirname "$XDG_RUNTIME_DIR")/pulse/native`) when unset inside strict confinement and bundled `libasound2-data` (`/usr/share/alsa`) + `ALSA_CONFIG_PATH`.
+- **Snap GLib Schemas:** Bundled `gsettings-desktop-schemas`, compiled `gschemas.compiled` via `glib-compile-schemas`, and exported `GSETTINGS_SCHEMA_DIR` + `XDG_DATA_DIRS`.
+
+---
+
 ## [v2.4.2] - 2026-12-31
 
 ### Fixed

@@ -1,8 +1,13 @@
 window.changelog = {
   id: "changelog-modal",
   data: {
-    version: "v2.4.1",
+    version: "v2.5.0",
     changes: [
+      {
+        title: "Snap GPU Translucency (mesa-core22), Audio & Library Fixes",
+        description:
+          "Wired Canonical's mesa-core22 graphics-core22 interface to restore hardware OpenGL and 32-bit ARGB transparency inside the Snap, routed PULSE_SERVER to the host PipeWire/PulseAudio socket with bundled ALSA/GLib schemas, and added a recursive ldd closure + readelf DT_NEEDED gate.",
+      },
       {
         title: "Offline Startup Resilience & Modern Static AppImage (AppImageHub)",
         description:

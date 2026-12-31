@@ -630,7 +630,7 @@ window.settings = {
           (typeof changelog !== "undefined" &&
             changelog.data &&
             changelog.data.version) ||
-          "v2.4.1";
+          "v2.5.0";
         return `
         <div id="about-panel">
           <div class="about-header">

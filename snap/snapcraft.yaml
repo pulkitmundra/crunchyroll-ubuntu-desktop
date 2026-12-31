@@ -54,6 +54,22 @@ platforms:
     build-on: [amd64]
     build-for: [amd64]
 
+plugs:
+  graphics-core22:
+    interface: content
+    target: $SNAP/graphics
+    default-provider: mesa-core22
+
+layout:
+  /usr/share/libdrm:
+    bind: $SNAP/graphics/libdrm
+  /usr/share/drirc.d:
+    symlink: $SNAP/graphics/drirc.d
+  /usr/share/X11/XErrorDB:
+    symlink: $SNAP/graphics/X11/XErrorDB
+  /usr/share/X11/locale:
+    symlink: $SNAP/graphics/X11/locale
+
 apps:
   crunchyroll-ubuntu-desktop:
     command: bin/crunchyroll-desktop
@@ -66,6 +82,7 @@ apps:
       - wayland
       - x11
       - opengl
+      - graphics-core22
       - browser-support
       - home
       - screen-inhibit-control
@@ -89,7 +106,9 @@ parts:
       - libgbm1
       - libgtk-3-0
       - libasound2
+      - libasound2-data
       - libpulse0
+      - gsettings-desktop-schemas
       - libfontconfig1
       - libfribidi0
       - libxau6
@@ -112,7 +131,7 @@ parts:
       chmod +x crunchyroll-base.AppImage
       ./crunchyroll-base.AppImage --appimage-extract >/dev/null
 
-      mkdir -p "$CRAFT_PART_INSTALL/opt/crunchyroll"
+      mkdir -p "$CRAFT_PART_INSTALL/opt/crunchyroll" "$CRAFT_PART_INSTALL/graphics"
       cp -a squashfs-root/. "$CRAFT_PART_INSTALL/opt/crunchyroll/"
       rm -rf "$CRAFT_PART_INSTALL/opt/crunchyroll/resources/app.asar"
       rm -rf "$CRAFT_PART_INSTALL/opt/crunchyroll/resources/app"
@@ -147,17 +166,39 @@ parts:
         "$APP_DIR/"
 
       mkdir -p "$CRAFT_PART_INSTALL/bin"
-      cat << 'EOF' > "$CRAFT_PART_INSTALL/bin/crunchyroll-desktop"
+      cat << 'EOF' > "$CRAFT_PART_INSTALL/bin/crunchyroll-launch"
       #!/bin/sh
       export TMPDIR="${XDG_RUNTIME_DIR:-/tmp}"
       export ELECTRON_FORCE_IS_PACKAGED=true
-      export LD_LIBRARY_PATH="$SNAP/opt/crunchyroll:$SNAP/opt/crunchyroll/usr/lib:$SNAP/usr/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu/pulseaudio:$SNAP/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
+      export LD_LIBRARY_PATH="$SNAP/opt/crunchyroll:$SNAP/opt/crunchyroll/usr/lib:${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$SNAP/usr/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu/pulseaudio:$SNAP/lib/x86_64-linux-gnu"
       if [ -d "$SNAP/usr/share/X11/xkb" ]; then
         export XKB_CONFIG_ROOT="${XKB_CONFIG_ROOT:-$SNAP/usr/share/X11/xkb}"
+      fi
+      if [ -d "$SNAP/usr/share/glib-2.0/schemas" ]; then
+        export GSETTINGS_SCHEMA_DIR="${GSETTINGS_SCHEMA_DIR:-$SNAP/usr/share/glib-2.0/schemas}"
+      fi
+      export XDG_DATA_DIRS="$SNAP/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+      if [ -f "$SNAP/usr/share/alsa/alsa.conf" ]; then
+        export ALSA_CONFIG_PATH="${ALSA_CONFIG_PATH:-$SNAP/usr/share/alsa/alsa.conf}"
+      fi
+      if [ -z "${PULSE_SERVER:-}" ] && [ -n "${XDG_RUNTIME_DIR:-}" ]; then
+        _host_runtime_dir="$(dirname "$XDG_RUNTIME_DIR")"
+        if [ -S "$_host_runtime_dir/pulse/native" ]; then
+          export PULSE_SERVER="unix:$_host_runtime_dir/pulse/native"
+        fi
       fi
       exec "$SNAP/opt/crunchyroll/crunchyroll-linux" \
         --no-sandbox \
         --ozone-platform=x11 \
         "$@"
+      EOF
+      chmod +x "$CRAFT_PART_INSTALL/bin/crunchyroll-launch"
+
+      cat << 'EOF' > "$CRAFT_PART_INSTALL/bin/crunchyroll-desktop"
+      #!/bin/sh
+      if [ -x "$SNAP/graphics/bin/graphics-core22-provider-wrapper" ]; then
+        exec "$SNAP/graphics/bin/graphics-core22-provider-wrapper" "$SNAP/bin/crunchyroll-launch" "$@"
+      fi
+      exec "$SNAP/bin/crunchyroll-launch" "$@"
       EOF
       chmod +x "$CRAFT_PART_INSTALL/bin/crunchyroll-desktop"
