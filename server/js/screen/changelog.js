@@ -1,8 +1,13 @@
 window.changelog = {
   id: "changelog-modal",
   data: {
-    version: "v2.5.0",
+    version: "v2.5.1",
     changes: [
+      {
+        title: "X11 Player Translucency & Zero-Flicker Fullscreen",
+        description:
+          "Fixed see-through player opacity on Linux X11 under Electron 40 by using single-layer CSS ARGB alpha instead of the no-op native setOpacity() API, and eliminated fullscreen size flicker when adjusting opacity.",
+      },
       {
         title: "Snap GPU Translucency (mesa-core22), Audio & Library Fixes",
         description:

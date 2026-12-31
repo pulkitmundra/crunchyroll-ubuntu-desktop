@@ -2,6 +2,16 @@
 
 All notable changes to **Crunchyroll Ubuntu Desktop** are documented in this file.
 
+## [v2.5.1] - 2026-12-31
+
+### Fixed
+- **Player Translucency on Linux X11 & Fullscreen Resize Flicker (`index.js`):**
+  - Electron only added Linux `BrowserWindow.setOpacity()` support in v44 (`#51455`). On Electron `40.7.0`, `index.js` called the no-op `win.setOpacity()` and returned `nativeHandled: true`, forcing `--cr-window-opacity: 1` and keeping the player solid on both Snap and local X11 builds. Now gates `supportsNativeWindowOpacity` on `process.platform !== "linux" || (!isWaylandSession && electronMajor >= 44)` so Linux Electron `< 44` uses single-layer CSS ARGB alpha.
+  - Added explicit `backgroundColor: "#00000000"` alongside `transparent: true`.
+  - Scoped `translucentFullscreenBypass` strictly to Wayland/XWayland (`isWaylandSession`) so native X11 stays fullscreen without exiting/resizing on opacity changes, and guarded Wayland exits with `!translucentFullscreenBypass` plus `win.once("leave-full-screen", ...)` (`250ms` fallback) to stop repeated slider-drag flicker.
+
+---
+
 ## [v2.5.0] - 2026-12-31
 
 ### Fixed

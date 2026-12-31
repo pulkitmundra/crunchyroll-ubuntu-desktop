@@ -21,6 +21,12 @@ try {
 const isWaylandSession =
   Boolean(process.env.WAYLAND_DISPLAY) ||
   String(process.env.XDG_SESSION_TYPE || "").toLowerCase() === "wayland";
+const electronMajor =
+  Number(String((process.versions && process.versions.electron) || "").split(".")[0]) || 0;
+// Electron added Linux BrowserWindow.setOpacity() support in v44 (#51455); on older
+// Linux builds it is a silent no-op, so returning nativeHandled: true disables CSS alpha.
+const supportsNativeWindowOpacity =
+  process.platform !== "linux" || (!isWaylandSession && electronMajor >= 44);
 
 let mainWindow = null;
 let playbackPowerBlockerId = null;
@@ -326,7 +332,7 @@ function expandFromFloatingToFull(win, keepPinned = true) {
   }
 
   if (wasFullScreenBeforeMini) {
-    if (currentWindowOpacity < 0.999) {
+    if (isWaylandSession && currentWindowOpacity < 0.999) {
       translucentFullscreenBypass = true;
       win.setBounds(getFullWorkAreaBounds(win));
     } else {
@@ -351,7 +357,7 @@ function expandFromFloatingToFull(win, keepPinned = true) {
   setTimeout(() => {
     if (!win.isDestroyed()) {
       if (wasFullScreenBeforeMini && !win.isFullScreen() && !isMiniPlayer) {
-        if (currentWindowOpacity < 0.999) {
+        if (isWaylandSession && currentWindowOpacity < 0.999) {
           translucentFullscreenBypass = true;
           win.setBounds(getFullWorkAreaBounds(win));
         } else {
@@ -460,7 +466,7 @@ function toggleFullScreenMode(win) {
     }
     wasFullScreenBeforeMini = true;
     targetFullScreen = true;
-    if (currentWindowOpacity < 0.999) {
+    if (isWaylandSession && currentWindowOpacity < 0.999) {
       translucentFullscreenBypass = true;
       win.setBounds(getFullWorkAreaBounds(win));
     } else {
@@ -503,6 +509,7 @@ function createWindow() {
     fullscreen: false,
     autoHideMenuBar: true,
     transparent: true,
+    backgroundColor: "#00000000",
     width: 1280,
     height: 720,
     minWidth: 320,
@@ -569,7 +576,7 @@ function createWindow() {
     if (!hasInitializedFullscreen) {
       hasInitializedFullscreen = true;
       if (startFullScreen && !isMiniPlayer && !win.isFullScreen()) {
-        if (currentWindowOpacity < 0.999) {
+        if (isWaylandSession && currentWindowOpacity < 0.999) {
           translucentFullscreenBypass = true;
           win.setBounds(getFullWorkAreaBounds(win));
         } else {
@@ -777,35 +784,42 @@ ipcMain.handle("setWindowOpacity", (event, rawValue) => {
   const clamped = Math.max(0.2, Math.min(1, Math.round(num * 100) / 100));
   currentWindowOpacity = clamped;
   try {
-    if (clamped < 0.999 && win.isFullScreen()) {
-      translucentFullscreenBypass = true;
-      isTransitioning = true;
-      clearTranslucentFsTimer();
-      win.setFullScreen(false);
-      translucentFsTimer = setTimeout(() => {
-        translucentFsTimer = null;
-        if (!win.isDestroyed() && !isMiniPlayer && currentWindowOpacity < 0.999) {
-          win.setBounds(getFullWorkAreaBounds(win));
-          updateZoom(win);
-        }
-        isTransitioning = false;
-      }, 55);
-    } else if (clamped >= 0.999 && translucentFullscreenBypass) {
-      translucentFullscreenBypass = false;
-      if (!isMiniPlayer && !win.isFullScreen()) {
+    if (isWaylandSession) {
+      if (clamped < 0.999 && win.isFullScreen() && !translucentFullscreenBypass) {
+        translucentFullscreenBypass = true;
         isTransitioning = true;
         clearTranslucentFsTimer();
-        win.setFullScreen(true);
-        translucentFsTimer = setTimeout(() => {
-          translucentFsTimer = null;
-          if (!win.isDestroyed()) {
+        let applied = false;
+        const applyWorkArea = () => {
+          if (applied) return;
+          applied = true;
+          clearTranslucentFsTimer();
+          if (!win.isDestroyed() && !isMiniPlayer && currentWindowOpacity < 0.999) {
+            win.setBounds(getFullWorkAreaBounds(win));
             updateZoom(win);
           }
           isTransitioning = false;
-        }, 55);
+        };
+        win.once("leave-full-screen", applyWorkArea);
+        win.setFullScreen(false);
+        translucentFsTimer = setTimeout(applyWorkArea, 250);
+      } else if (clamped >= 0.999 && translucentFullscreenBypass) {
+        translucentFullscreenBypass = false;
+        if (!isMiniPlayer && !win.isFullScreen()) {
+          isTransitioning = true;
+          clearTranslucentFsTimer();
+          win.setFullScreen(true);
+          translucentFsTimer = setTimeout(() => {
+            translucentFsTimer = null;
+            if (!win.isDestroyed()) {
+              updateZoom(win);
+            }
+            isTransitioning = false;
+          }, 120);
+        }
       }
     }
-    if (!isWaylandSession && typeof win.setOpacity === "function") {
+    if (supportsNativeWindowOpacity && typeof win.setOpacity === "function") {
       win.setOpacity(clamped);
       return { opacity: currentWindowOpacity, nativeHandled: true };
     }
