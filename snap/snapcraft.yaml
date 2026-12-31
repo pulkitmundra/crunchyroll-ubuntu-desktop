@@ -81,11 +81,19 @@ parts:
       - libatk1.0-0
       - libatk-bridge2.0-0
       - libcups2
+      - libavahi-common3
+      - libavahi-client3
+      - libdbus-1-3
+      - libgssapi-krb5-2
       - libdrm2
       - libgbm1
       - libgtk-3-0
       - libasound2
       - libpulse0
+      - libfontconfig1
+      - libfribidi0
+      - libxau6
+      - libxdmcp6
       - libxss1
       - libxtst6
       - libx11-xcb1
@@ -93,6 +101,7 @@ parts:
       - libxdamage1
       - libxfixes3
       - libxrandr2
+      - xkb-data
     override-build: |
       set -eu
       APPIMAGE_URL="https://github.com/pulkitmundra/crunchyroll-ubuntu-desktop/releases/download/v2.1.0/Crunchyroll-Linux-1.1.6.AppImage"
@@ -142,7 +151,10 @@ parts:
       #!/bin/sh
       export TMPDIR="${XDG_RUNTIME_DIR:-/tmp}"
       export ELECTRON_FORCE_IS_PACKAGED=true
-      export LD_LIBRARY_PATH="$SNAP/opt/crunchyroll/usr/lib:$SNAP/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
+      export LD_LIBRARY_PATH="$SNAP/opt/crunchyroll:$SNAP/opt/crunchyroll/usr/lib:$SNAP/usr/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu/pulseaudio:$SNAP/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
+      if [ -d "$SNAP/usr/share/X11/xkb" ]; then
+        export XKB_CONFIG_ROOT="${XKB_CONFIG_ROOT:-$SNAP/usr/share/X11/xkb}"
+      fi
       exec "$SNAP/opt/crunchyroll/crunchyroll-linux" \
         --no-sandbox \
         --ozone-platform=x11 \

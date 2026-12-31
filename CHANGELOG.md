@@ -2,6 +2,16 @@
 
 All notable changes to **Crunchyroll Ubuntu Desktop** are documented in this file.
 
+## [v2.4.2] - 2026-12-31
+
+### Fixed
+- **Snap Launch Failure (`libavahi-common.so.3` & Missing Transitive Libraries) (`.github/workflows/snap.yml`, `snap/snapcraft.yaml`):** Fixes [#1](https://github.com/pulkitmundra/crunchyroll-ubuntu-desktop/issues/1) (reported by **@waltersd20**).
+  - Replaced the non-recursive `apt-get download` assumption with a full recursive `ldd` closure in CI over `crunchyroll-linux`, bundled Electron `.so` files, and staged GTK/CUPS/PulseAudio dependencies (`libavahi-common3`, `libavahi-client3`, `libdbus-1-3`, `libgssapi-krb5-2`, `libfontconfig1`, `libfribidi0`, `libxau6`, `libxdmcp6`, `xkb-data`).
+  - Added a strict `readelf -d` `DT_NEEDED` verification gate in CI so builds fail before upload if any transitive runtime shared library is missing.
+  - Added `$SNAP/opt/crunchyroll` and `$SNAP/usr/lib/x86_64-linux-gnu/pulseaudio` to `LD_LIBRARY_PATH` and exported `XKB_CONFIG_ROOT` when `xkb-data` is present.
+
+---
+
 ## [v2.4.1] - 2026-11-28
 
 ### Added
